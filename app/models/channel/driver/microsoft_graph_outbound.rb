@@ -14,6 +14,12 @@ class Channel::Driver::MicrosoftGraphOutbound < Channel::Driver::BaseEmailOutbou
 
   private
 
+  def raise_delivery_error(error, options)
+    raise error if error.is_a?(MicrosoftGraph::ApiError)
+
+    super
+  end
+
   def server_identifier(_)
     'Microsoft Graph API' # rubocop:disable Zammad/DetectTranslatableString
   end

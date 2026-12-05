@@ -88,11 +88,9 @@ class TicketArticleCommunicateEmailJob < ApplicationJob
         },
         notification,
       )
-    rescue MicrosoftGraph::ApiError => e
-      log_error(record, e, channel)
-      return
     rescue => e
-      log_error(record, e.message, channel)
+      original = e.is_a?(Channel::DeliveryError) ? e.original_error : e
+      log_error(record, original.is_a?(MicrosoftGraph::ApiError) ? original : e.message, channel)
       return
     end
     if !message

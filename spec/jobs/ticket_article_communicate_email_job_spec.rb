@@ -177,7 +177,11 @@ RSpec.describe TicketArticleCommunicateEmailJob, type: :job do
 
   describe 'MicrosoftGraph::ApiError handling' do
     let(:job) { described_class.perform_later(article.id) }
-    let(:article) { create(:ticket_article, :outbound_email) }
+    let(:channel)       { create(:microsoft_graph_channel, microsoft_user: 'mailbox@example.org') }
+    let(:email_address) { create(:email_address, channel:) }
+    let(:group)         { create(:group, email_address:) }
+    let(:ticket)        { create(:ticket, group:) }
+    let(:article)       { create(:ticket_article, :outbound_email, ticket:) }
     let(:error_hash) do
       {
         'error' => {
@@ -193,12 +197,16 @@ RSpec.describe TicketArticleCommunicateEmailJob, type: :job do
     end
 
     before do
-      allow_any_instance_of(Channel).to receive(:deliver).and_raise(error)
+      freeze_time
+      stub_const('MicrosoftGraph::BASE_URL', 'http://localhost/')
+      allow(ExternalCredential).to receive(:refresh_token).and_return(channel.options[:auth])
+      stub_request(:post, 'http://localhost/users/mailbox@example.org/sendMail')
+        .to_return(status: 429, headers:, body: error_hash.to_json)
     end
 
     context 'when error has Retry-After time' do
       let(:time)  { 1.hour.from_now }
-      let(:error) { MicrosoftGraph::ApiError.new(error_hash['error'], retry_after: time) }
+      let(:headers) { { 'Retry-After' => '3600' } }
 
       it 'uses Retry-After time' do
         ActiveJob::Base.execute job.serialize
@@ -236,7 +244,7 @@ RSpec.describe TicketArticleCommunicateEmailJob, type: :job do
     end
 
     context 'when error has no Retry-After' do
-      let(:error) { MicrosoftGraph::ApiError.new(error_hash['error']) }
+      let(:headers) { {} }
 
       it 'uses back-off timer' do
         ActiveJob::Base.execute job.serialize

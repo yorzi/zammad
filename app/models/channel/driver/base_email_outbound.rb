@@ -26,7 +26,7 @@ class Channel::Driver::BaseEmailOutbound
         return
       end
 
-      raise e.class, humanized_error_message(e, options)
+      raise_delivery_error(e, options)
     end
 
   end
@@ -35,6 +35,10 @@ class Channel::Driver::BaseEmailOutbound
 
   def deliver_mail_notification_silence?(_e, _mail)
     raise 'not implemented'
+  end
+
+  def raise_delivery_error(error, options)
+    raise error.class, humanized_error_message(error, options)
   end
 
   def humanized_error_message(e, options)
