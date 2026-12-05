@@ -45,6 +45,18 @@ RSpec.describe BackgroundServices::Service::ProcessScheduledJobs::JobExecutor::O
       end
     end
 
+    it 'starts a new retry window after five minutes' do
+      temporary_failure = -> { raise 'temporary failure' }
+      success = -> {}
+      allow(OneTimeSpecExecutor).to receive(:execute).and_invoke(temporary_failure, success)
+      instance.run
+
+      travel 6.minutes
+      allow(OneTimeSpecExecutor).to receive(:execute).and_invoke(temporary_failure, temporary_failure, success)
+      instance.run
+      expect(instance.try_count).to eq(2)
+    end
+
     context 'with permanently failing jobs' do
       let(:job) { create(:scheduler, method: 'Call.a.nonexisting_method') }
 

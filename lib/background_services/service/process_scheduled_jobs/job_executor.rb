@@ -74,12 +74,11 @@ class BackgroundServices::Service::ProcessScheduledJobs::JobExecutor
   end
 
   def retry_execution
-    @try_count += 1
-
-    # reset error counter if to old
     if try_run_time < 5.minutes.ago
+      @try_run_time = Time.current
       @try_count = 0
     end
+    @try_count += 1
 
     if @try_count > TRY_COUNT_MAX
       retry_limit_reached
